@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>気圧差圧計測ZK</title>
+    <!-- ホーム画面追加用アイコン (SVG Data URI) -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231d4ed8'/%3E%3Cstop offset='100%25' stop-color='%230f172a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23bg)'/%3E%3Ccircle cx='90' cy='82' r='52' fill='none' stroke='%2338bdf8' stroke-width='8' stroke-dasharray='245 85' stroke-linecap='round' transform='rotate(135 90 82)'/%3E%3Cpath d='M90 82 L116 54' stroke='%23f59e0b' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='90' cy='82' r='8' fill='%23ffffff'/%3E%3Cpath d='M36 146 H144 M90 134 V156 M54 140 V152 M126 140 V152' stroke='%2394a3b8' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF & html2canvas (A4縦PDF直接出力用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- SheetJS (Excel .xlsx A4縦設定出力用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-[#dbe6f2] dark:bg-[#0d1726] text-slate-900 dark:text-slate-100 min-h-screen flex justify-center overflow-x-hidden">
+
+    <!-- iPhone モバイルコンテナ（画面幅固定・横スクロールなし・余白最小・薄い藍色背景） -->
+    <div id="app-container" class="w-full max-w-md min-h-screen bg-[#e7eff8] dark:bg-[#101c2e] p-1.5 flex flex-col gap-1.5">
+        
+        <!-- 1. 案件情報ヘッダー（表の頭に示す項目 + 新規作成・保存・出力） -->
+        <section class="bg-white dark:bg-zinc-900 rounded-xl p-2 shadow-sm border border-slate-300 dark:border-zinc-800">
+            <div class="flex flex-col gap-1.5 mb-1.5">
+                <div class="flex items-center gap-1.5">
+                    <svg class="w-6 h-6 shrink-0 rounded shadow-sm" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="64" height="64" rx="14" fill="url(#iconGrad)"/>
+                        <defs>
+                            <linearGradient id="iconGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#2563EB"/>
+                                <stop offset="1" stop-color="#0F172A"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M16 38C13.5 34.5 12 30.4 12 26C12 14.95 20.95 6 32 6C43.05 6 52 14.95 52 26C52 30.4 50.5 34.5 48 38" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round"/>
+                        <path d="M32 26L42 15" stroke="#F59E0B" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="32" cy="26" r="3.5" fill="white"/>
+                        <path d="M14 50H50M32 45V55M21 47.5V52.5M43 47.5V52.5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                    <span class="text-lg font-extrabold text-blue-600 dark:text-blue-400 tracking-tight">気圧差圧計測ZK</span>
+                </div>
+                <div class="grid grid-cols-6 gap-1">
+                    <button id="new-sheet-btn" type="button" class="py-1 px-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-0.5 active:scale-95 transition">
+                        <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i> 新規
+                    </button>
+                    <button id="save-sheet-btn" type="button" class="py-1 px-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-0.5 active:scale-95 transition">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i> 保存
+                    </button>
+                    <button id="load-file-btn" type="button" class="py-1 px-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-0.5 active:scale-95 transition">
+                        <i data-lucide="file-up" class="w-3.5 h-3.5"></i> 読出
+                    </button>
+                    <input id="file-input-hidden" type="file" accept=".json,.csv" class="hidden">
+                    <button id="history-btn" type="button" class="py-1 px-1 rounded-lg bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-0.5 active:scale-95 transition">
+                        <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> 履歴
+                    </button>
+                    <button id="export-pdf-btn" type="button" class="py-1 px-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-0.5 active:scale-95 transition">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF
+                    </button>
+                    <button id="export-excel-btn" type="button" class="py-1 px-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-0.5 active:scale-95 transition">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-1 text-base">
+                <div class="col-span-2 flex items-center bg-slate-50 dark:bg-zinc-800 rounded-lg px-2 py-1 border border-slate-200 dark:border-zinc-700">
+                    <span class="text-xs font-bold text-slate-500 w-12 shrink-0">案件名</span>
+                    <input id="project-name" type="text" value="〇〇地区 差圧測量" placeholder="案件名を入力" class="w-full bg-transparent font-extrabold text-base focus:outline-none">
+                </div>
+                <div class="col-span-2 flex items-center bg-slate-50 dark:bg-zinc-800 rounded-lg px-2 py-1 border border-slate-200 dark:border-zinc-700 gap-1">
+                    <span class="text-xs font-bold text-slate-500 w-12 shrink-0">場所</span>
+                    <input id="project-location" type="text" value="神奈川県相模原市" placeholder="場所" class="w-full bg-transparent font-bold text-sm focus:outline-none min-w-0">
+                    <button id="get-location-btn" type="button" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center gap-0.5 shrink-0 active:scale-95 transition">
+                        <i data-lucide="map-pin" class="w-3 h-3"></i> 現在地取込
+                    </button>
+                </div>
+                <div class="col-span-2 flex items-center bg-slate-50 dark:bg-zinc-800 rounded-lg px-2 py-1 border border-slate-200 dark:border-zinc-700">
+                    <span class="text-xs font-bold text-slate-500 w-12 shrink-0">計測日</span>
+                    <input id="project-date" type="date" class="w-full bg-transparent font-bold text-sm focus:outline-none tabular-nums">
+                </div>
+                <!-- 現在地の天気・気温・湿度表示バー -->
+                <div class="col-span-2 flex items-center justify-between bg-sky-50 dark:bg-sky-950/40 rounded-lg px-2.5 py-1 border border-sky-200 dark:border-sky-800">
+                    <span class="text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1">
+                        <i data-lucide="cloud-sun" class="w-3.5 h-3.5"></i> 現在地気象
+                    </span>
+                    <div class="flex items-center gap-3 text-sm font-extrabold tabular-nums">
+                        <span id="weather-desc" class="text-slate-800 dark:text-slate-100">--</span>
+                        <span class="text-rose-600 dark:text-rose-400">気温: <span id="weather-temp">--.-</span>℃</span>
+                        <span class="text-blue-600 dark:text-blue-400">湿度: <span id="weather-humidity">--</span>%</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- タブ切り替えバー（差圧測量 / 外気気圧測定） -->
+        <nav class="grid grid-cols-2 gap-1 bg-slate-200/90 dark:bg-zinc-800 p-1 rounded-xl border border-slate-300 dark:border-zinc-700">
+            <button id="tab-survey-btn" type="button" class="py-1.5 rounded-lg bg-blue-600 text-white text-sm font-extrabold shadow-sm transition">
+                差圧測量
+            </button>
+            <button id="tab-ambient-btn" type="button" class="py-1.5 rounded-lg text-slate-700 dark:text-slate-200 text-sm font-extrabold hover:bg-white/50 transition">
+                外気気圧測定
+            </button>
+        </nav>
+
+        <!-- 2. 現在気圧モニター（共通表示） -->
+        <section class="bg-white dark:bg-zinc-900 rounded-xl p-2 shadow-sm border border-slate-300 dark:border-zinc-800">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-500">現在気圧</span>
+                        <span id="autosave-badge" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">● 自動保存済</span>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="live-pressure" class="text-2xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">1013.250</span>
+                        <span class="text-xs font-bold text-slate-500">hPa</span>
+                    </div>
+                </div>
+                <div class="flex flex-col items-end">
+                    <label for="jma-pressure" class="text-[11px] font-bold text-amber-600 dark:text-amber-400">気象庁基準(hPa)</label>
+                    <input id="jma-pressure" type="number" step="0.1" value="1013.2" class="w-24 text-right bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-base font-extrabold tabular-nums focus:outline-none">
+                </div>
+            </div>
+
+            <!-- 差圧測量用コントロール -->
+            <div id="survey-controls-area">
+                <div class="mt-1.5 flex items-center gap-1.5">
+                    <select id="target-point-select" class="flex-1 bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 rounded-lg px-2 py-1.5 text-sm font-extrabold focus:outline-none min-w-0">
+                        <!-- JSで選択肢を描画 -->
+                    </select>
+                    <button id="measure-5s-btn" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition">
+                        <i data-lucide="timer" class="w-4 h-4"></i>
+                        <span id="measure-btn-text">5秒平均計測</span>
+                    </button>
+                </div>
+
+                <!-- 5秒平均計測プログレスバー -->
+                <div id="progress-container" class="hidden mt-1.5 bg-blue-50 dark:bg-blue-950/40 rounded-lg p-1.5 border border-blue-200 dark:border-blue-800">
+                    <div class="flex justify-between text-xs font-extrabold text-blue-700 dark:text-blue-300 mb-1">
+                        <span>5秒間サンプリング中...</span>
+                        <span id="progress-avg" class="tabular-nums">平均: 1013.250 hPa</span>
+                    </div>
+                    <div class="w-full bg-blue-200 dark:bg-blue-900 rounded-full h-2 overflow-hidden">
+                        <div id="progress-bar" class="bg-blue-600 h-2 rounded-full transition-all duration-100" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 外気気圧測定用コントロール（5秒ごとに1回自動記録） -->
+            <div id="ambient-controls-area" class="hidden mt-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-slate-600 dark:text-slate-300">
+                        <div>記録間隔: <span class="text-blue-600 dark:text-blue-400 font-extrabold">5秒に1回</span></div>
+                        <div id="ambient-status-text" class="text-[11px] text-slate-500">待機中（記録件数: 0件）</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button id="ambient-toggle-btn" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition">
+                            <i data-lucide="play" class="w-4 h-4"></i>
+                            <span id="ambient-toggle-text">記録開始</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 計測一覧テーブル（差圧測量タブ表示時） -->
+        <section id="table-section" class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-slate-300 dark:border-zinc-800 flex-1 flex flex-col overflow-hidden">
+            <div class="px-2 py-1.5 bg-slate-800 text-white flex items-center justify-between gap-1">
+                <div class="text-sm font-extrabold truncate" id="table-header-summary">
+                    〇〇地区 差圧測量 | 神奈川県相模原市
+                </div>
+                <button id="clear-all-btn" type="button" class="text-xs bg-rose-600 hover:bg-rose-700 px-2 py-0.5 rounded font-bold shrink-0">
+                    全消去
+                </button>
+            </div>
+
+            <div class="px-2 py-1 bg-slate-100 dark:bg-zinc-800/80 border-b border-slate-300 dark:border-zinc-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 flex justify-between">
+                <span>※差圧(Pa) = 計測 − 基準点 (+高さ補正)</span>
+                <span class="text-blue-600 dark:text-blue-400">高さ記入で差圧自動補正</span>
+            </div>
+
+            <div id="table-scroll-wrapper" class="overflow-y-auto overflow-x-hidden max-h-[54vh]">
+                <table class="w-full table-fixed text-left border-collapse">
+                    <thead class="bg-slate-200 dark:bg-zinc-800 sticky top-0 z-10 text-xs font-extrabold text-slate-800 dark:text-slate-100 border-b border-slate-300 dark:border-zinc-700">
+                        <tr>
+                            <th class="py-1.5 px-0.5 text-center w-[13%]">計測</th>
+                            <th class="py-1.5 px-1 w-[31%]">名称</th>
+                            <th class="py-1.5 px-1 text-right w-[14%]">高さ<br><span class="text-[10px] font-normal">(m)</span></th>
+                            <th class="py-1.5 px-1 text-right w-[19%]">平均<br><span class="text-[10px] font-normal">(hPa)</span></th>
+                            <th class="py-1.5 px-1 text-right w-[13%]">差圧<br><span class="text-[10px] font-normal">(Pa)</span></th>
+                            <th class="py-1.5 px-0.5 text-center w-[10%]">時刻</th>
+                        </tr>
+                    </thead>
+                    <tbody id="survey-table-body" class="divide-y divide-slate-200 dark:divide-zinc-800 text-base font-bold tabular-nums">
+                        <!-- JSで基準点 + 計測1〜30を描画 -->
+                    </tbody>
+                </table>
+                <!-- 31個目以降を追加するボタン -->
+                <div class="p-2 bg-slate-50 dark:bg-zinc-900 border-t border-slate-200 dark:border-zinc-800 flex justify-center">
+                    <button id="add-point-btn" type="button" class="w-full py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-slate-100 font-extrabold text-sm flex items-center justify-center gap-1 active:scale-95 transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-blue-600"></i>
+                        <span id="add-point-btn-text">計測点を追加 (計測31)</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 外気気圧測定ログテーブル（外気気圧測定タブ表示時） -->
+        <section id="ambient-section" class="hidden bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-slate-300 dark:border-zinc-800 flex-1 flex-col overflow-hidden">
+            <div class="px-2 py-1.5 bg-slate-800 text-white flex items-center justify-between gap-1">
+                <div class="text-sm font-extrabold truncate">
+                    外気気圧連続ログ（5秒間隔）
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="ambient-csv-btn" type="button" class="text-xs bg-emerald-600 hover:bg-emerald-700 px-2 py-0.5 rounded font-bold">
+                        CSV出力
+                    </button>
+                    <button id="ambient-clear-btn" type="button" class="text-xs bg-rose-600 hover:bg-rose-700 px-2 py-0.5 rounded font-bold">
+                        消去
+                    </button>
+                </div>
+            </div>
+            <div class="overflow-y-auto overflow-x-hidden max-h-[56vh]">
+                <table class="w-full table-fixed text-left border-collapse">
+                    <thead class="bg-slate-200 dark:bg-zinc-800 sticky top-0 z-10 text-xs font-extrabold text-slate-800 dark:text-slate-100 border-b border-slate-300 dark:border-zinc-700">
+                        <tr>
+                            <th class="py-1.5 px-1 text-center w-[16%]">No.</th>
+                            <th class="py-1.5 px-1 text-center w-[28%]">記録時刻</th>
+                            <th class="py-1.5 px-2 text-right w-[32%]">外気気圧 (hPa)</th>
+                            <th class="py-1.5 px-2 text-right w-[24%]">初回差 (Pa)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ambient-table-body" class="divide-y divide-slate-200 dark:divide-zinc-800 text-base font-bold tabular-nums">
+                        <tr>
+                            <td colspan="4" class="py-6 text-center text-sm text-slate-400 font-bold">「記録開始」を押すと5秒ごとに自動記録します</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 保存履歴モーダル -->
+        <div id="history-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-3 z-50">
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-sm p-3 shadow-xl border border-slate-300 dark:border-zinc-700 flex flex-col max-h-[80vh]">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-base font-extrabold flex items-center gap-1.5">
+                        <i data-lucide="folder-open" class="w-4 h-4 text-blue-600"></i> 保存済みデータ履歴
+                    </h3>
+                    <button id="close-history-btn" type="button" class="p-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-xs font-bold px-2">閉じる</button>
+                </div>
+                <div id="history-list" class="overflow-y-auto divide-y divide-slate-200 dark:divide-zinc-800 my-2 flex-1">
+                    <!-- JSで保存済みシート一覧を描画 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- トースト通知 -->
+        <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+            メッセージ
+        </div>
+    </div>
+
+    <script>
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+
+        const STORAGE_CURRENT_KEY = 'barometer_survey_current_v3';
+        const STORAGE_ARCHIVE_KEY = 'barometer_survey_archives_v3';
+        const INITIAL_POINTS = 30;
+
+        let currentSheet = null;
+        let currentLivePressure = 1013.250;
+        let isMeasuring = false;
+        let sampleBuffer = [];
+        let sampleTimer = null;
+
+        // 外気気圧測定タブ用の状態
+        let activeTab = 'survey'; // 'survey' | 'ambient'
+        let isAmbientRecording = false;
+        let ambientIntervalTimer = null;
+        let ambientLogs = [];
+
+        function getTodayStr() {
+            const d = new Date();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function createDefaultPoints(count = INITIAL_POINTS) {
+            const list = [];
+            list.push({
+                id: 0,
+                code: '基準点',
+                name: 'BM-0',
+                manualHeight: '',
+                pressure: null,
+                jmaPressure: null,
+                timestamp: null
+            });
+            for (let i = 1; i <= count; i++) {
+                list.push({
+                    id: i,
+                    code: `計測${i}`,
+                    name: `計測${i}`,
+                    manualHeight: '',
+                    pressure: null,
+                    jmaPressure: null,
+                    timestamp: null
+                });
+            }
+            return list;
+        }
+
+        function createEmptySheet(isNewReset = false) {
+            return {
+                id: 'sheet_' + Date.now(),
+                projectName: isNewReset ? '' : '〇〇地区 差圧測量',
+                location: '神奈川県相模原市',
+                date: getTodayStr(),
+                jmaPressure: 1013.2,
+                weatherDesc: '--',
+                weatherTemp: null,
+                weatherHumidity: null,
+                points: createDefaultPoints(INITIAL_POINTS),
+                updatedAt: new Date().toISOString()
+            };
+        }
+
+        function decodeWeatherCode(code) {
+            if (code === 0) return '☀️ 快晴';
+            if (code <= 3) return '⛅ 晴れ/曇り';
+            if (code <= 48) return '🌫️ 霧';
+            if (code <= 67) return '🌧️ 雨';
+            if (code <= 77) return '❄️ 雪';
+            if (code <= 82) return '🌦️ にわか雨';
+            if (code >= 95) return '⛈️ 雷雨';
+            return '☁️ 曇り';
+        }
+
+        async function fetchWeatherForCoords(lat, lon) {
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl&timezone=Asia%2FTokyo`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data && data.current && currentSheet) {
+                    currentSheet.weatherDesc = decodeWeatherCode(data.current.weather_code);
+                    currentSheet.weatherTemp = data.current.temperature_2m;
+                    currentSheet.weatherHumidity = data.current.relative_humidity_2m;
+                    if (typeof data.current.pressure_msl === 'number') {
+                        const jmaInput = document.getElementById('jma-pressure');
+                        if (jmaInput) jmaInput.value = data.current.pressure_msl.toFixed(1);
+                    }
+                    updateWeatherUI();
+                    autoSaveCurrentSheet();
+                }
+            } catch (e) {
+                console.warn('Weather fetch failed:', e);
+            }
+        }
+
+        function updateWeatherUI() {
+            if (!currentSheet) return;
+            const descEl = document.getElementById('weather-desc');
+            const tempEl = document.getElementById('weather-temp');
+            const humEl = document.getElementById('weather-humidity');
+            if (descEl) descEl.textContent = currentSheet.weatherDesc || '--';
+            if (tempEl) tempEl.textContent = currentSheet.weatherTemp !== null && currentSheet.weatherTemp !== undefined ? Number(currentSheet.weatherTemp).toFixed(1) : '--.-';
+            if (humEl) humEl.textContent = currentSheet.weatherHumidity !== null && currentSheet.weatherHumidity !== undefined ? Math.round(currentSheet.weatherHumidity) : '--';
+        }
+
+        function autoSaveCurrentSheet() {
+            if (!currentSheet) return;
+            const pNameEl = document.getElementById('project-name');
+            const pLocEl = document.getElementById('project-location');
+            const pDateEl = document.getElementById('project-date');
+            const jmaEl = document.getElementById('jma-pressure');
+
+            if (pNameEl) currentSheet.projectName = pNameEl.value;
+            if (pLocEl) currentSheet.location = pLocEl.value;
+            if (pDateEl) currentSheet.date = pDateEl.value;
+            if (jmaEl) currentSheet.jmaPressure = parseFloat(jmaEl.value) || 1013.2;
+            currentSheet.updatedAt = new Date().toISOString();
+
+            try {
+                localStorage.setItem(STORAGE_CURRENT_KEY, JSON.stringify(currentSheet));
+                const badge = document.getElementById('autosave-badge');
+                if (badge) {
+                    badge.textContent = '● 自動保存済';
+                    badge.classList.remove('opacity-50');
+                }
+            } catch (e) {
+                console.warn('Auto-save failed:', e);
+            }
+            updateHeaderSummary();
+        }
+
+        function loadInitialSheet() {
+            try {
+                const raw = localStorage.getItem(STORAGE_CURRENT_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.points) && parsed.points.length > 0) {
+                        currentSheet = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('Load failed:', e);
+            }
+            currentSheet = createEmptySheet(false);
+            autoSaveCurrentSheet();
+        }
+
+        function applySheetToUI() {
+            if (!currentSheet) return;
+            const pNameEl = document.getElementById('project-name');
+            const pLocEl = document.getElementById('project-location');
+            const pDateEl = document.getElementById('project-date');
+            const jmaEl = document.getElementById('jma-pressure');
+
+            if (pNameEl) pNameEl.value = currentSheet.projectName ?? '';
+            if (pLocEl) pLocEl.value = currentSheet.location || '神奈川県相模原市';
+            if (pDateEl) pDateEl.value = currentSheet.date || getTodayStr();
+            if (jmaEl) jmaEl.value = currentSheet.jmaPressure || 1013.2;
+
+            updateWeatherUI();
+            updateHeaderSummary();
+            renderSelectOptions(0);
+            renderTable();
+            updateAddPointButtonLabel();
+
+            const wrapper = document.getElementById('table-scroll-wrapper');
+            if (wrapper) wrapper.scrollTop = 0;
+        }
+
+        function updateHeaderSummary() {
+            const pNameEl = document.getElementById('project-name');
+            const pLocEl = document.getElementById('project-location');
+            const pDateEl = document.getElementById('project-date');
+            const summaryEl = document.getElementById('table-header-summary');
+            if (!summaryEl) return;
+
+            const pName = (pNameEl ? pNameEl.value.trim() : '') || '（案件名未入力）';
+            const pLoc = (pLocEl ? pLocEl.value.trim() : '') || '場所未設定';
+            const pDate = pDateEl ? pDateEl.value : '';
+            summaryEl.textContent = `${pName} | ${pLoc} (${pDate})`;
+        }
+
+        function renderSelectOptions(selectedId = 0) {
+            const select = document.getElementById('target-point-select');
+            if (!select || !currentSheet) return;
+            select.innerHTML = '';
+            currentSheet.points.forEach(pt => {
+                const opt = document.createElement('option');
+                opt.value = pt.id;
+                const doneMark = pt.pressure !== null ? '✓ ' : '';
+                opt.textContent = `${doneMark}${pt.code} (${pt.name})`;
+                if (pt.id === selectedId) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        // 差圧 (Pa) = 計測点 − 基準点（気象庁気圧変化＋高さ記入差による静水圧補正反映）
+        function calculateDiffPa(pt) {
+            const basePt = currentSheet.points[0];
+            if (!basePt || basePt.pressure === null || pt.pressure === null) return null;
+            if (pt.id === 0) return 0;
+
+            const baseJma = basePt.jmaPressure ?? 1013.2;
+            const targetJma = pt.jmaPressure ?? baseJma;
+            const jmaDriftHPa = targetJma - baseJma;
+            const rawDeltaHPa = (pt.pressure - basePt.pressure) - jmaDriftHPa;
+            let diffPa = rawDeltaHPa * 100.0;
+
+            const baseH = parseFloat(basePt.manualHeight);
+            const targetH = parseFloat(pt.manualHeight);
+            if (!isNaN(targetH)) {
+                const refH = isNaN(baseH) ? 0 : baseH;
+                const deltaH = targetH - refH;
+                const meanP = (basePt.pressure + pt.pressure) / 2.0;
+                const paPerMeter = 12.0 * (meanP / 1013.25);
+                diffPa += deltaH * paPerMeter;
+            }
+            return diffPa;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('survey-table-body');
+            if (!tbody || !currentSheet) return;
+            tbody.innerHTML = '';
+
+            currentSheet.points.forEach(pt => {
+                const tr = document.createElement('tr');
+                const isBase = pt.id === 0;
+                tr.className = isBase
+                    ? 'bg-blue-50/80 dark:bg-blue-950/30'
+                    : 'hover:bg-slate-50 dark:hover:bg-zinc-800/40';
+
+                // 1. 計測ボタン（左端）
+                const tdBtn = document.createElement('td');
+                tdBtn.className = 'py-1 px-0.5 text-center';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = isBase
+                    ? 'w-full py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold active:scale-95 transition'
+                    : 'w-full py-1 rounded bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold active:scale-95 transition';
+                btn.textContent = '計測';
+                btn.addEventListener('click', () => {
+                    const select = document.getElementById('target-point-select');
+                    if (select) select.value = pt.id;
+                    start5SecondMeasurement(pt.id);
+                });
+                tdBtn.appendChild(btn);
+
+                // 2. 名称（クリック時に既存文字をクリアして新規入力）
+                const tdName = document.createElement('td');
+                tdName.className = 'py-1 px-1';
+                const nameInput = document.createElement('input');
+                nameInput.type = 'text';
+                nameInput.value = pt.name;
+                nameInput.className = `w-full bg-transparent font-extrabold text-sm focus:bg-white dark:focus:bg-zinc-800 focus:ring-1 focus:ring-blue-500 rounded px-1 py-0.5 focus:outline-none ${isBase ? 'text-blue-700 dark:text-blue-400' : ''}`;
+                let backupName = pt.name;
+                nameInput.addEventListener('focus', () => {
+                    backupName = nameInput.value;
+                    nameInput.value = '';
+                });
+                nameInput.addEventListener('blur', () => {
+                    const trimmed = nameInput.value.trim();
+                    if (!trimmed) {
+                        nameInput.value = backupName;
+                    } else {
+                        pt.name = trimmed;
+                        autoSaveCurrentSheet();
+                        const select = document.getElementById('target-point-select');
+                        renderSelectOptions(select ? (parseInt(select.value, 10) || 0) : 0);
+                    }
+                });
+                nameInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') nameInput.blur();
+                });
+                tdName.appendChild(nameInput);
+
+                // 3. 高さ記入欄 (m)
+                const tdHeight = document.createElement('td');
+                tdHeight.className = 'py-1 px-1 text-right';
+                const heightInput = document.createElement('input');
+                heightInput.type = 'number';
+                heightInput.step = '0.01';
+                heightInput.placeholder = '0.00';
+                heightInput.value = pt.manualHeight || '';
+                heightInput.className = 'w-full text-right bg-slate-100 dark:bg-zinc-800 rounded px-1 py-0.5 text-sm font-bold focus:ring-1 focus:ring-blue-500 focus:outline-none tabular-nums';
+                heightInput.addEventListener('input', () => {
+                    pt.manualHeight = heightInput.value;
+                    autoSaveCurrentSheet();
+                    updateAllDiffCells();
+                });
+                tdHeight.appendChild(heightInput);
+
+                // 4. 5秒平均気圧 (小数点3位まで表示)
+                const tdAvg = document.createElement('td');
+                tdAvg.className = 'py-1 px-1 text-right text-sm font-extrabold tabular-nums';
+                tdAvg.textContent = pt.pressure !== null ? pt.pressure.toFixed(3) : '--';
+
+                // 5. 差圧 (Pa)
+                const tdDiff = document.createElement('td');
+                tdDiff.id = `diff-cell-${pt.id}`;
+                tdDiff.className = 'py-1 px-1 text-right text-sm font-extrabold tabular-nums';
+                renderDiffCellContent(tdDiff, pt);
+
+                // 6. 時刻
+                const tdTime = document.createElement('td');
+                tdTime.className = 'py-1 px-0.5 text-center text-xs text-slate-500 dark:text-slate-400 tabular-nums';
+                tdTime.textContent = pt.timestamp || '--:--';
+
+                tr.appendChild(tdBtn);
+                tr.appendChild(tdName);
+                tr.appendChild(tdHeight);
+                tr.appendChild(tdAvg);
+                tr.appendChild(tdDiff);
+                tr.appendChild(tdTime);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderDiffCellContent(cell, pt) {
+            const diffPa = calculateDiffPa(pt);
+            if (diffPa === null) {
+                cell.textContent = '--';
+                cell.className = 'py-1 px-1 text-right text-sm font-extrabold tabular-nums text-slate-400';
+            } else if (pt.id === 0) {
+                cell.textContent = '0';
+                cell.className = 'py-1 px-1 text-right text-sm font-extrabold tabular-nums text-blue-600 dark:text-blue-400';
+            } else {
+                const rounded = Math.round(diffPa);
+                cell.textContent = (rounded > 0 ? '+' : '') + rounded;
+                cell.className = `py-1 px-1 text-right text-sm font-extrabold tabular-nums ${rounded >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+            }
+        }
+
+        function updateAllDiffCells() {
+            if (!currentSheet) return;
+            currentSheet.points.forEach(pt => {
+                const cell = document.getElementById(`diff-cell-${pt.id}`);
+                if (cell) renderDiffCellContent(cell, pt);
+            });
+        }
+
+        setInterval(() => {
+            const delta = (Math.random() - 0.5) * 0.04;
+            currentLivePressure = Math.max(950, Math.min(1050, currentLivePressure + delta));
+            const liveEl = document.getElementById('live-pressure');
+            if (liveEl) {
+                liveEl.textContent = currentLivePressure.toFixed(3);
+            }
+            if (isMeasuring) {
+                sampleBuffer.push(currentLivePressure);
+            }
+        }, 200);
+
+        function start5SecondMeasurement(pointId) {
+            if (isMeasuring) return;
+            isMeasuring = true;
+            sampleBuffer = [currentLivePressure];
+
+            const btn = document.getElementById('measure-5s-btn');
+            const btnText = document.getElementById('measure-btn-text');
+            const progContainer = document.getElementById('progress-container');
+            const progBar = document.getElementById('progress-bar');
+            const progAvg = document.getElementById('progress-avg');
+
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-60');
+            }
+            if (btnText) btnText.textContent = '計測中...';
+            if (progContainer) progContainer.classList.remove('hidden');
+            if (progBar) progBar.style.width = '0%';
+
+            const totalMs = 5000;
+            const interval = 100;
+            let elapsed = 0;
+
+            sampleTimer = setInterval(() => {
+                elapsed += interval;
+                const pct = Math.min((elapsed / totalMs) * 100, 100);
+                if (progBar) progBar.style.width = `${pct}%`;
+
+                const avg = sampleBuffer.reduce((a, b) => a + b, 0) / sampleBuffer.length;
+                if (progAvg) progAvg.textContent = `平均: ${avg.toFixed(3)} hPa`;
+
+                if (elapsed >= totalMs) {
+                    clearInterval(sampleTimer);
+                    sampleTimer = null;
+                    isMeasuring = false;
+
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-60');
+                    }
+                    if (btnText) btnText.textContent = '5秒平均計測';
+                    if (progContainer) progContainer.classList.add('hidden');
+
+                    const pt = currentSheet.points.find(p => p.id === pointId);
+                    if (pt) {
+                        pt.pressure = avg;
+                        const jmaEl = document.getElementById('jma-pressure');
+                        pt.jmaPressure = (jmaEl ? parseFloat(jmaEl.value) : null) || 1013.2;
+                        const now = new Date();
+                        pt.timestamp = now.toTimeString().slice(0, 5);
+                    }
+
+                    autoSaveCurrentSheet();
+                    const maxId = currentSheet.points.length - 1;
+                    const nextId = pointId < maxId ? pointId + 1 : pointId;
+                    renderSelectOptions(nextId);
+                    renderTable();
+                    showToast(`${pt ? pt.code : 'ポイント'} の5秒平均を記録しました`);
+                }
+            }, interval);
+        }
+
+        function updateAddPointButtonLabel() {
+            const nextNum = currentSheet ? currentSheet.points.length : INITIAL_POINTS + 1;
+            const label = document.getElementById('add-point-btn-text');
+            if (label) label.textContent = `計測点を追加 (計測${nextNum})`;
+        }
+
+        document.getElementById('add-point-btn').addEventListener('click', () => {
+            if (!currentSheet) return;
+            const nextId = currentSheet.points.length;
+            currentSheet.points.push({
+                id: nextId,
+                code: `計測${nextId}`,
+                name: `計測${nextId}`,
+                manualHeight: '',
+                pressure: null,
+                jmaPressure: null,
+                timestamp: null
+            });
+            autoSaveCurrentSheet();
+            renderSelectOptions(nextId);
+            renderTable();
+            updateAddPointButtonLabel();
+            const wrapper = document.getElementById('table-scroll-wrapper');
+            if (wrapper) wrapper.scrollTop = wrapper.scrollHeight;
+            showToast(`計測${nextId} を追加しました`);
+        });
+
+        document.getElementById('measure-5s-btn').addEventListener('click', () => {
+            const select = document.getElementById('target-point-select');
+            const selectedId = select ? (parseInt(select.value, 10) || 0) : 0;
+            start5SecondMeasurement(selectedId);
+        });
+
+        function setupClearOnFocus(inputId) {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+            let backup = el.value;
+            el.addEventListener('focus', () => {
+                backup = el.value;
+                el.value = '';
+            });
+            el.addEventListener('blur', () => {
+                if (!el.value.trim() && backup) {
+                    el.value = backup;
+                }
+                autoSaveCurrentSheet();
+            });
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') el.blur();
+            });
+        }
+        setupClearOnFocus('project-name');
+        setupClearOnFocus('project-location');
+
+        document.getElementById('project-date').addEventListener('change', autoSaveCurrentSheet);
+        document.getElementById('jma-pressure').addEventListener('input', autoSaveCurrentSheet);
+
+        document.getElementById('get-location-btn').addEventListener('click', () => {
+            const btn = document.getElementById('get-location-btn');
+            if (!navigator.geolocation) {
+                showToast('この端末では位置情報が利用できません');
+                return;
+            }
+            btn.disabled = true;
+            btn.innerHTML = '<span>取得中...</span>';
+
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=ja`);
+                        const data = await res.json();
+                        const addr = data.address || {};
+                        const pref = addr.province || addr.state || '';
+                        const city = addr.city || addr.town || addr.village || '';
+                        const ward = addr.suburb || addr.neighbourhood || '';
+                        const formatted = `${pref}${city}${ward}`.trim();
+                        document.getElementById('project-location').value = formatted || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                    } catch (e) {
+                        document.getElementById('project-location').value = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                    }
+                    await fetchWeatherForCoords(latitude, longitude);
+                    showToast('現在地と天気・気温・湿度を取り込みました');
+                    autoSaveCurrentSheet();
+                    btn.disabled = false;
+                    btn.innerHTML = '<i data-lucide="map-pin" class="w-3 h-3"></i> 現在地取込';
+                    if (window.lucide) lucide.createIcons();
+                },
+                () => {
+                    showToast('現在地の取得が許可されませんでした');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i data-lucide="map-pin" class="w-3 h-3"></i> 現在地取込';
+                    if (window.lucide) lucide.createIcons();
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        });
+
+        document.getElementById('new-sheet-btn').addEventListener('click', () => {
+            autoSaveCurrentSheet();
+            try {
+                const archives = JSON.parse(localStorage.getItem(STORAGE_ARCHIVE_KEY) || '[]');
+                archives.unshift(JSON.parse(JSON.stringify(currentSheet)));
+                localStorage.setItem(STORAGE_ARCHIVE_KEY, JSON.stringify(archives.slice(0, 30)));
+            } catch (e) {
+                console.warn('Archive save failed:', e);
+            }
+            currentSheet = createEmptySheet(true);
+            autoSaveCurrentSheet();
+            applySheetToUI();
+            showToast('現在のデータを保存し、新規シートを作成しました');
+        });
+
+        document.getElementById('save-sheet-btn').addEventListener('click', () => {
+            autoSaveCurrentSheet();
+            try {
+                const archives = JSON.parse(localStorage.getItem(STORAGE_ARCHIVE_KEY) || '[]');
+                const existingIdx = archives.findIndex(a => a.id === currentSheet.id);
+                const copy = JSON.parse(JSON.stringify(currentSheet));
+                if (existingIdx >= 0) {
+                    archives[existingIdx] = copy;
+                } else {
+                    archives.unshift(copy);
+                }
+                localStorage.setItem(STORAGE_ARCHIVE_KEY, JSON.stringify(archives.slice(0, 30)));
+            } catch (e) {
+                console.warn('Save failed:', e);
+            }
+            showToast('現在の測量データを履歴に保存しました');
+        });
+
+        document.getElementById('history-btn').addEventListener('click', () => {
+            const modal = document.getElementById('history-modal');
+            const listEl = document.getElementById('history-list');
+            listEl.innerHTML = '';
+
+            let archives = [];
+            try {
+                archives = JSON.parse(localStorage.getItem(STORAGE_ARCHIVE_KEY) || '[]');
+            } catch (e) {}
+
+            if (archives.length === 0) {
+                listEl.innerHTML = '<p class="text-sm text-slate-500 py-6 text-center font-bold">保存済みの履歴はありません</p>';
+            } else {
+                archives.forEach((item, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'py-2 flex items-center justify-between gap-2';
+                    const title = item.projectName && item.projectName.trim() ? item.projectName : '（無題の案件）';
+                    row.innerHTML = `
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-extrabold truncate">${title}</div>
+                            <div class="text-xs text-slate-500 truncate">${item.location || ''} (${item.date || ''})</div>
+                        </div>
+                        <div class="flex gap-1 shrink-0">
+                            <button type="button" class="load-hist-btn px-2.5 py-1 rounded bg-blue-600 text-white text-xs font-bold">開く</button>
+                            <button type="button" class="del-hist-btn px-2 py-1 rounded bg-rose-600 text-white text-xs font-bold">削除</button>
+                        </div>
+                    `;
+                    row.querySelector('.load-hist-btn').addEventListener('click', () => {
+                        currentSheet = JSON.parse(JSON.stringify(item));
+                        autoSaveCurrentSheet();
+                        applySheetToUI();
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                        showToast('履歴データを読み込みました');
+                    });
+                    row.querySelector('.del-hist-btn').addEventListener('click', () => {
+                        archives.splice(idx, 1);
+                        localStorage.setItem(STORAGE_ARCHIVE_KEY, JSON.stringify(archives));
+                        document.getElementById('history-btn').click();
+                    });
+                    listEl.appendChild(row);
+                });
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+
+        document.getElementById('close-history-btn').addEventListener('click', () => {
+            const modal = document.getElementById('history-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        document.getElementById('load-file-btn').addEventListener('click', () => {
+            document.getElementById('file-input-hidden').click();
+        });
+
+        document.getElementById('file-input-hidden').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const text = ev.target.result;
+                try {
+                    if (file.name.endsWith('.json')) {
+                        const parsed = JSON.parse(text);
+                        if (parsed && Array.isArray(parsed.points)) {
+                            currentSheet = parsed;
+                            autoSaveCurrentSheet();
+                            applySheetToUI();
+                            showToast('JSONファイルを読み込みました');
+                            return;
+                        }
+                    }
+                    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+                    if (lines.length >= 3) {
+                        const newSheet = createEmptySheet(false);
+                        const metaCols = lines[0].split(',');
+                        if (metaCols[0] && metaCols[0].includes('案件名')) {
+                            newSheet.projectName = (metaCols[1] || '').replace(/^"|"$/g, '');
+                            newSheet.location = (metaCols[3] || '').replace(/^"|"$/g, '');
+                            newSheet.date = (metaCols[5] || getTodayStr()).replace(/^"|"$/g, '');
+                        }
+                        for (let i = 2; i < lines.length; i++) {
+                            const rowIdx = i - 2;
+                            if (rowIdx >= newSheet.points.length) {
+                                newSheet.points.push({
+                                    id: rowIdx,
+                                    code: `計測${rowIdx}`,
+                                    name: `計測${rowIdx}`,
+                                    manualHeight: '',
+                                    pressure: null,
+                                    jmaPressure: null,
+                                    timestamp: null
+                                });
+                            }
+                            const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(',');
+                            const clean = cols.map(c => c.replace(/^"|"$/g, '').trim());
+                            const offset = clean.length >= 6 ? 1 : 0;
+                            if (clean[0 + offset]) newSheet.points[rowIdx].name = clean[0 + offset];
+                            if (clean[1 + offset] !== undefined) newSheet.points[rowIdx].manualHeight = clean[1 + offset];
+                            const pVal = parseFloat(clean[2 + offset]);
+                            if (!isNaN(pVal)) newSheet.points[rowIdx].pressure = pVal;
+                            if (clean[4 + offset]) newSheet.points[rowIdx].timestamp = clean[4 + offset];
+                        }
+                        currentSheet = newSheet;
+                        autoSaveCurrentSheet();
+                        applySheetToUI();
+                        showToast('CSVファイルを読み込みました');
+                    }
+                } catch (err) {
+                    showToast('ファイルの読み込みに失敗しました');
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+            e.target.value = '';
+        });
+
+        // Excel形式 (.xlsx) A4縦設定出力（差圧測量シート + 外気気圧測定シート）
+        document.getElementById('export-excel-btn').addEventListener('click', () => {
+            autoSaveCurrentSheet();
+            if (!window.XLSX) {
+                showToast('Excel出力ライブラリの読込中です');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // 1. 差圧測量シート作成
+            const surveyAoA = [
+                ['気圧差圧計測ZK - 差圧測量 計測結果表'],
+                ['案件名', currentSheet.projectName || '', '場所', currentSheet.location || '', '計測日', currentSheet.date || ''],
+                ['現在地気象', currentSheet.weatherDesc || '--', '気温(℃)', currentSheet.weatherTemp ?? '', '湿度(%)', currentSheet.weatherHumidity ?? ''],
+                [],
+                ['名称', '高さ(m)', '5秒平均(hPa)', '差圧(Pa)', '時刻']
+            ];
+
+            currentSheet.points.forEach(pt => {
+                const avgVal = pt.pressure !== null ? Number(pt.pressure.toFixed(3)) : '';
+                const diffPa = calculateDiffPa(pt);
+                const diffVal = diffPa !== null ? (pt.id === 0 ? 0 : Math.round(diffPa)) : '';
+                const heightVal = pt.manualHeight !== '' && pt.manualHeight !== undefined ? Number(pt.manualHeight) : '';
+                surveyAoA.push([
+                    pt.name,
+                    heightVal,
+                    avgVal,
+                    diffVal,
+                    pt.timestamp || ''
+                ]);
+            });
+
+            const wsSurvey = XLSX.utils.aoa_to_sheet(surveyAoA);
+            wsSurvey['!cols'] = [
+                { wch: 24 },
+                { wch: 12 },
+                { wch: 16 },
+                { wch: 14 },
+                { wch: 10 }
+            ];
+            // A4縦・横1ページ収まり印刷設定 (paperSize: 9 = A4, orientation: 'portrait')
+            wsSurvey['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 0 };
+            wsSurvey['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+            XLSX.utils.book_append_sheet(wb, wsSurvey, '差圧測量');
+
+            // 2. 外気気圧測定シート作成（降順）
+            const ambientAoA = [
+                ['気圧差圧計測ZK - 外気気圧測定ログ（5秒間隔・降順）'],
+                ['案件名', currentSheet.projectName || '', '場所', currentSheet.location || '', '計測日', currentSheet.date || ''],
+                [],
+                ['No.', '記録時刻', '外気気圧(hPa)', '初回差(Pa)']
+            ];
+
+            if (ambientLogs.length > 0) {
+                const firstP = ambientLogs[0].pressure;
+                for (let idx = ambientLogs.length - 1; idx >= 0; idx--) {
+                    const item = ambientLogs[idx];
+                    const diffPa = idx === 0 ? 0 : Math.round((item.pressure - firstP) * 100);
+                    ambientAoA.push([
+                        item.index,
+                        item.time,
+                        Number(item.pressure.toFixed(3)),
+                        diffPa
+                    ]);
+                }
+            } else {
+                ambientAoA.push(['記録なし', '', '', '']);
+            }
+
+            const wsAmbient = XLSX.utils.aoa_to_sheet(ambientAoA);
+            wsAmbient['!cols'] = [
+                { wch: 10 },
+                { wch: 16 },
+                { wch: 18 },
+                { wch: 16 }
+            ];
+            wsAmbient['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 0 };
+            wsAmbient['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+            XLSX.utils.book_append_sheet(wb, wsAmbient, '外気気圧測定');
+
+            const fileName = `${currentSheet.projectName || '気圧差圧計測ZK'}_A4縦.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            showToast('Excel形式（A4縦設定・両シート）を出力しました');
+        });
+
+        // 要素をA4縦PDFへ複数ページ分割描画するヘルパー
+        async function appendElementToA4PortraitPDF(pdf, element, isFirstSection) {
+            const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#ffffff' });
+            const imgData = canvas.toDataURL('image/png');
+            const pageWidth = 210;
+            const pageHeight = 297;
+            const imgWidth = pageWidth;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+            if (!isFirstSection) {
+                pdf.addPage();
+            }
+
+            let heightLeft = imgHeight;
+            let position = 0;
+
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+            heightLeft -= pageHeight;
+
+            while (heightLeft > 0) {
+                position = heightLeft - imgHeight;
+                pdf.addPage();
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+            }
+        }
+
+        // PDF出力（差圧測量 + 外気気圧測定の両方をA4縦出力）
+        document.getElementById('export-pdf-btn').addEventListener('click', async () => {
+            autoSaveCurrentSheet();
+            if (!window.jspdf || !window.html2canvas) {
+                showToast('PDF生成ライブラリの読込中です');
+                return;
+            }
+            showToast('差圧測量＋外気気圧のA4縦PDFを生成中...');
+
+            // 1. 差圧測量セクション用DOM
+            const surveyBox = document.createElement('div');
+            surveyBox.style.position = 'fixed';
+            surveyBox.style.left = '-9999px';
+            surveyBox.style.top = '0';
+            surveyBox.style.width = '794px';
+            surveyBox.style.background = '#ffffff';
+            surveyBox.style.color = '#000000';
+            surveyBox.style.padding = '28px';
+            surveyBox.style.fontFamily = '"Hiragino Sans", "Yu Gothic", sans-serif';
+
+            const surveyRowsHtml = currentSheet.points.map(pt => {
+                const avgStr = pt.pressure !== null ? pt.pressure.toFixed(3) : '';
+                const diffPa = calculateDiffPa(pt);
+                const diffStr = diffPa !== null ? (pt.id === 0 ? '0' : ((Math.round(diffPa) > 0 ? '+' : '') + Math.round(diffPa))) : '';
+                return `
+                    <tr>
+                        <td style="border:1px solid #333;padding:4px 6px;font-weight:bold;">${pt.name}</td>
+                        <td style="border:1px solid #333;padding:4px 6px;text-align:right;">${pt.manualHeight || ''}</td>
+                        <td style="border:1px solid #333;padding:4px 6px;text-align:right;font-weight:bold;">${avgStr}</td>
+                        <td style="border:1px solid #333;padding:4px 6px;text-align:right;font-weight:bold;">${diffStr}</td>
+                        <td style="border:1px solid #333;padding:4px 6px;text-align:center;">${pt.timestamp || ''}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            surveyBox.innerHTML = `
+                <div style="font-size:18px;font-weight:800;margin-bottom:6px;border-bottom:2px solid #000;padding-bottom:4px;">
+                    気圧差圧計測ZK 計測結果表（差圧測量）
+                </div>
+                <div style="font-size:13px;font-weight:bold;margin-bottom:10px;display:flex;justify-content:space-between;">
+                    <span>案件名: ${currentSheet.projectName || '（未入力）'}</span>
+                    <span>場所: ${currentSheet.location || ''}</span>
+                    <span>計測日: ${currentSheet.date || ''}</span>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                        <tr style="background:#e2e8f0;">
+                            <th style="border:1px solid #333;padding:5px;text-align:left;width:36%;">名称</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:right;width:15%;">高さ (m)</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:right;width:20%;">5秒平均 (hPa)</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:right;width:16%;">差圧 (Pa)</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:center;width:13%;">時刻</th>
+                        </tr>
+                    </thead>
+                    <tbody>${surveyRowsHtml}</tbody>
+                </table>
+            `;
+
+            // 2. 外気気圧測定セクション用DOM（降順）
+            const ambientBox = document.createElement('div');
+            ambientBox.style.position = 'fixed';
+            ambientBox.style.left = '-9999px';
+            ambientBox.style.top = '0';
+            ambientBox.style.width = '794px';
+            ambientBox.style.background = '#ffffff';
+            ambientBox.style.color = '#000000';
+            ambientBox.style.padding = '28px';
+            ambientBox.style.fontFamily = '"Hiragino Sans", "Yu Gothic", sans-serif';
+
+            let ambientRowsHtml = '';
+            if (ambientLogs.length > 0) {
+                const firstP = ambientLogs[0].pressure;
+                for (let idx = ambientLogs.length - 1; idx >= 0; idx--) {
+                    const item = ambientLogs[idx];
+                    const diffPa = idx === 0 ? 0 : Math.round((item.pressure - firstP) * 100);
+                    const diffStr = idx === 0 ? '0' : (diffPa > 0 ? `+${diffPa}` : `${diffPa}`);
+                    ambientRowsHtml += `
+                        <tr>
+                            <td style="border:1px solid #333;padding:4px 6px;text-align:center;">${item.index}</td>
+                            <td style="border:1px solid #333;padding:4px 6px;text-align:center;">${item.time}</td>
+                            <td style="border:1px solid #333;padding:4px 6px;text-align:right;font-weight:bold;">${item.pressure.toFixed(3)}</td>
+                            <td style="border:1px solid #333;padding:4px 6px;text-align:right;font-weight:bold;">${diffStr}</td>
+                        </tr>
+                    `;
+                }
+            } else {
+                ambientRowsHtml = `<tr><td colspan="4" style="border:1px solid #333;padding:8px;text-align:center;color:#666;">外気気圧の記録データはありません</td></tr>`;
+            }
+
+            ambientBox.innerHTML = `
+                <div style="font-size:18px;font-weight:800;margin-bottom:6px;border-bottom:2px solid #000;padding-bottom:4px;">
+                    気圧差圧計測ZK 外気気圧測定ログ（5秒間隔・降順）
+                </div>
+                <div style="font-size:13px;font-weight:bold;margin-bottom:10px;display:flex;justify-content:space-between;">
+                    <span>案件名: ${currentSheet.projectName || '（未入力）'}</span>
+                    <span>場所: ${currentSheet.location || ''}</span>
+                    <span>計測日: ${currentSheet.date || ''}</span>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                        <tr style="background:#e2e8f0;">
+                            <th style="border:1px solid #333;padding:5px;text-align:center;width:16%;">No.</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:center;width:28%;">記録時刻</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:right;width:30%;">外気気圧 (hPa)</th>
+                            <th style="border:1px solid #333;padding:5px;text-align:right;width:26%;">初回差 (Pa)</th>
+                        </tr>
+                    </thead>
+                    <tbody>${ambientRowsHtml}</tbody>
+                </table>
+            `;
+
+            document.body.appendChild(surveyBox);
+            document.body.appendChild(ambientBox);
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+                await appendElementToA4PortraitPDF(pdf, surveyBox, true);
+                await appendElementToA4PortraitPDF(pdf, ambientBox, false);
+
+                const pdfName = `${currentSheet.projectName || '気圧差圧計測ZK'}_A4縦.pdf`;
+                pdf.save(pdfName);
+                showToast('差圧測量＋外気気圧のA4縦PDFを出力しました');
+            } catch (e) {
+                showToast('PDF生成中にエラーが発生しました');
+            } finally {
+                document.body.removeChild(surveyBox);
+                document.body.removeChild(ambientBox);
+            }
+        });
+
+        document.getElementById('clear-all-btn').addEventListener('click', () => {
+            currentSheet.points = createDefaultPoints(INITIAL_POINTS);
+            autoSaveCurrentSheet();
+            renderTable();
+            renderSelectOptions(0);
+            updateAddPointButtonLabel();
+            showToast('現在の表の計測値を消去しました');
+        });
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        // タブ切り替え処理
+        function switchTab(tab) {
+            activeTab = tab;
+            const surveyBtn = document.getElementById('tab-survey-btn');
+            const ambientBtn = document.getElementById('tab-ambient-btn');
+            const surveyControls = document.getElementById('survey-controls-area');
+            const ambientControls = document.getElementById('ambient-controls-area');
+            const tableSection = document.getElementById('table-section');
+            const ambientSection = document.getElementById('ambient-section');
+
+            if (tab === 'survey') {
+                surveyBtn.className = 'py-1.5 rounded-lg bg-blue-600 text-white text-sm font-extrabold shadow-sm transition';
+                ambientBtn.className = 'py-1.5 rounded-lg text-slate-700 dark:text-slate-200 text-sm font-extrabold hover:bg-white/50 transition';
+                surveyControls.classList.remove('hidden');
+                ambientControls.classList.add('hidden');
+                tableSection.classList.remove('hidden');
+                tableSection.classList.add('flex');
+                ambientSection.classList.add('hidden');
+                ambientSection.classList.remove('flex');
+            } else {
+                ambientBtn.className = 'py-1.5 rounded-lg bg-blue-600 text-white text-sm font-extrabold shadow-sm transition';
+                surveyBtn.className = 'py-1.5 rounded-lg text-slate-700 dark:text-slate-200 text-sm font-extrabold hover:bg-white/50 transition';
+                surveyControls.classList.add('hidden');
+                ambientControls.classList.remove('hidden');
+                tableSection.classList.add('hidden');
+                tableSection.classList.remove('flex');
+                ambientSection.classList.remove('hidden');
+                ambientSection.classList.add('flex');
+                renderAmbientTable();
+            }
+        }
+
+        document.getElementById('tab-survey-btn').addEventListener('click', () => switchTab('survey'));
+        document.getElementById('tab-ambient-btn').addEventListener('click', () => switchTab('ambient'));
+
+        function recordAmbientPoint() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            ambientLogs.push({
+                index: ambientLogs.length + 1,
+                time: `${hh}:${mm}:${ss}`,
+                pressure: currentLivePressure
+            });
+            updateAmbientStatus();
+            renderAmbientTable();
+        }
+
+        function updateAmbientStatus() {
+            const statusEl = document.getElementById('ambient-status-text');
+            if (!statusEl) return;
+            statusEl.textContent = isAmbientRecording
+                ? `● 記録中...（5秒間隔 / 計${ambientLogs.length}件）`
+                : `待機中（記録件数: ${ambientLogs.length}件）`;
+        }
+
+        function renderAmbientTable() {
+            const tbody = document.getElementById('ambient-table-body');
+            if (!tbody) return;
+            if (ambientLogs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-sm text-slate-400 font-bold">「記録開始」を押すと5秒ごとに自動記録します</td></tr>';
+                return;
+            }
+            const firstP = ambientLogs[0].pressure;
+            tbody.innerHTML = '';
+            // 最新が上に来るよう逆順表示
+            for (let i = ambientLogs.length - 1; i >= 0; i--) {
+                const item = ambientLogs[i];
+                const diffPa = Math.round((item.pressure - firstP) * 100);
+                const diffStr = i === 0 ? '0' : (diffPa > 0 ? `+${diffPa}` : `${diffPa}`);
+                const diffColor = i === 0
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : (diffPa >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400');
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-1.5 px-1 text-center text-sm text-slate-500">${item.index}</td>
+                    <td class="py-1.5 px-1 text-center text-sm">${item.time}</td>
+                    <td class="py-1.5 px-2 text-right text-base font-extrabold">${item.pressure.toFixed(3)}</td>
+                    <td class="py-1.5 px-2 text-right text-sm font-extrabold ${diffColor}">${diffStr}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        document.getElementById('ambient-toggle-btn').addEventListener('click', () => {
+            const btn = document.getElementById('ambient-toggle-btn');
+            const textEl = document.getElementById('ambient-toggle-text');
+            if (!isAmbientRecording) {
+                isAmbientRecording = true;
+                btn.className = 'px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition';
+                textEl.textContent = '記録停止';
+                // 開始直後に1回目を記録し、以降5秒ごとに記録
+                recordAmbientPoint();
+                ambientIntervalTimer = setInterval(recordAmbientPoint, 5000);
+                showToast('外気気圧の5秒間隔記録を開始しました');
+            } else {
+                isAmbientRecording = false;
+                if (ambientIntervalTimer) {
+                    clearInterval(ambientIntervalTimer);
+                    ambientIntervalTimer = null;
+                }
+                btn.className = 'px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition';
+                textEl.textContent = '記録開始';
+                updateAmbientStatus();
+                showToast('外気気圧の記録を停止しました');
+            }
+        });
+
+        document.getElementById('ambient-clear-btn').addEventListener('click', () => {
+            ambientLogs = [];
+            updateAmbientStatus();
+            renderAmbientTable();
+            showToast('外気気圧ログを消去しました');
+        });
+
+        document.getElementById('ambient-csv-btn').addEventListener('click', () => {
+            if (ambientLogs.length === 0) {
+                showToast('出力する外気気圧データがありません');
+                return;
+            }
+            const firstP = ambientLogs[0].pressure;
+            const rows = ['"No.","記録時刻","外気気圧(hPa)","初回差(Pa)"'];
+            // 降順（新しい順）でCSV出力
+            for (let idx = ambientLogs.length - 1; idx >= 0; idx--) {
+                const item = ambientLogs[idx];
+                const diffPa = idx === 0 ? 0 : Math.round((item.pressure - firstP) * 100);
+                rows.push(`"${item.index}","${item.time}","${item.pressure.toFixed(3)}","${diffPa}"`);
+            }
+            const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+            const blob = new Blob([bom, rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `外気気圧測定_${getTodayStr()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('外気気圧CSV（降順）を出力しました');
+        });
+
+        loadInitialSheet();
+        applySheetToUI();
+        updateAddPointButtonLabel();
+        if (currentSheet && (currentSheet.weatherTemp === null || currentSheet.weatherTemp === undefined)) {
+            fetchWeatherForCoords(35.5714, 139.3732);
+        }
+    </script>
+</body>
+</html>
